@@ -6,9 +6,14 @@ import (
 )
 
 type Config struct {
+	Storage  StorageConfig
 	Database DatabaseConfig
 	JWT      JWTConfig
 	Server   ServerConfig
+}
+
+type StorageConfig struct {
+	Type string // "database" or "memory"
 }
 
 type DatabaseConfig struct {
@@ -26,6 +31,9 @@ type ServerConfig struct {
 }
 
 func Load() *Config {
+	// Storage type (database or memory)
+	storageType := getEnv("STORAGE_TYPE", "memory")
+
 	// Get database driver (postgres or mysql)
 	dbDriver := getEnv("DB_DRIVER", "postgres")
 
@@ -42,6 +50,9 @@ func Load() *Config {
 	serverPort := getEnv("PORT", "8080")
 
 	return &Config{
+		Storage: StorageConfig{
+			Type: storageType,
+		},
 		Database: DatabaseConfig{
 			Driver: dbDriver,
 			DSN:    dbDSN,
