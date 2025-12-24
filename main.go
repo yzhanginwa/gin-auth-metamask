@@ -5,6 +5,7 @@ import (
 	"gin-auth-metamask/database"
 	"gin-auth-metamask/handlers"
 	"gin-auth-metamask/middleware"
+	"gin-auth-metamask/store"
 	"log"
 
 	"github.com/gin-gonic/gin"
@@ -14,16 +15,37 @@ func main() {
 	// Load configuration
 	cfg := config.Load()
 
-	// Connect to database
-	if err := database.Connect(cfg); err != nil {
-		log.Fatalf("Failed to connect to database: %v", err)
+	// Initialize stores based on configuration
+	var userStore store.UserStore
+	var nonceStore store.NonceStore
+
+	switch cfg.Storage.Type {
+	case "database":
+		log.Println("Using database storage")
+		// Connect to database
+		if err := database.Connect(cfg); err != nil {
+			log.Fatalf("Failed to connect to database: %v", err)
+		}
+
+		// Create database-backed stores
+		userStore = store.NewDBUserStore(database.GetDB())
+		nonceStore = store.NewDBNonceStore(database.GetDB())
+
+	case "memory":
+		log.Println("Using in-memory storage")
+		// Create in-memory stores
+		userStore = store.NewMemoryUserStore()
+		nonceStore = store.NewMemoryNonceStore()
+
+	default:
+		log.Fatalf("Invalid storage type: %s (must be 'database' or 'memory')", cfg.Storage.Type)
 	}
 
 	// Initialize Gin router
 	router := gin.Default()
 
-	// Create auth handler
-	authHandler := handlers.NewAuthHandler(cfg)
+	// Create auth handler with stores
+	authHandler := handlers.NewAuthHandler(cfg, userStore, nonceStore)
 
 	// Public routes (no authentication required)
 	auth := router.Group("/auth")
@@ -34,7 +56,7 @@ func main() {
 
 	// Protected routes (authentication required)
 	protected := router.Group("/api")
-	protected.Use(middleware.AuthMiddleware(cfg))
+	protected.Use(middleware.AuthMiddleware(cfg, userStore))
 	{
 		// Example protected endpoint
 		protected.GET("/profile", func(c *gin.Context) {
