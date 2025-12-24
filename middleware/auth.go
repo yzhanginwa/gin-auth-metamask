@@ -2,8 +2,8 @@ package middleware
 
 import (
 	"gin-auth-metamask/config"
-	"gin-auth-metamask/database"
 	"gin-auth-metamask/models"
+	"gin-auth-metamask/store"
 	"gin-auth-metamask/utils"
 	"net/http"
 	"strings"
@@ -12,7 +12,7 @@ import (
 )
 
 // AuthMiddleware verifies JWT tokens and attaches user info to context
-func AuthMiddleware(cfg *config.Config) gin.HandlerFunc {
+func AuthMiddleware(cfg *config.Config, userStore store.UserStore) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Get the Authorization header
 		authHeader := c.GetHeader("Authorization")
@@ -40,16 +40,16 @@ func AuthMiddleware(cfg *config.Config) gin.HandlerFunc {
 			return
 		}
 
-		// Get the user from the database
-		var user models.User
-		if err := database.GetDB().Where("ethereum_address = ?", claims.EthereumAddress).First(&user).Error; err != nil {
+		// Get the user from the store
+		user, err := userStore.FindByAddress(claims.EthereumAddress)
+		if err != nil || user == nil {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "User not found"})
 			c.Abort()
 			return
 		}
 
 		// Attach user info to the context
-		c.Set("user", user)
+		c.Set("user", *user)
 		c.Set("ethereum_address", user.EthereumAddress)
 
 		c.Next()
