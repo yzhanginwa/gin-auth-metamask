@@ -7,6 +7,7 @@ import (
 	"gin-auth-metamask/middleware"
 	"gin-auth-metamask/store"
 	"log"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
@@ -82,6 +83,12 @@ func main() {
 			})
 		})
 	}
+
+	// Serve the demo frontend
+	router.GET("/", func(c *gin.Context) {
+		c.Header("Content-Type", "text/html; charset=utf-8")
+		c.String(http.StatusOK, indexHTML)
+	})
 
 	// Health check endpoint
 	router.GET("/health", func(c *gin.Context) {
